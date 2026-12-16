@@ -3,34 +3,70 @@ package com.valdir;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellType;
 import org.apache.poi.ss.usermodel.Row;
-import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 
+import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
 
 public class App {
+
     public static void main(String[] args) {
-        String caminho = "dados-teste/Recibo  Ana Paula Mendes Silva.xlsm";
+        String pasta = args.length > 0 ? args[0] : "dados-teste";
+        File[] arquivos = new File(pasta).listFiles();
 
-        try (FileInputStream arquivo = new FileInputStream(caminho);
-             XSSFWorkbook workbook = new XSSFWorkbook(arquivo)) {
+        if (arquivos == null) {
+            System.out.println("Pasta não encontrada: " + pasta);
+            return;
+        }
 
-            Sheet aba = workbook.getSheetAt(0);
+        int lidos = 0;
+        List<String> falhas = new ArrayList<>();
 
-            for (Row linha : aba) {
+        for (File f : arquivos) {
+            String nome = f.getName();
+            boolean ehPlanilha = nome.endsWith(".xlsx") || nome.endsWith(".xlsm");
+            if (!ehPlanilha || nome.startsWith("~$")) {
+                continue;
+            }
+
+            try {
+                String frase = lerFraseRecebemos(f);
+                if (frase == null) {
+                    falhas.add(nome + " (sem a frase 'Recebemos')");
+                } else {
+                    System.out.println(frase);
+                    lidos++;
+                }
+            } catch (Exception e) {
+                falhas.add(nome + " (" + e.getMessage() + ")");
+            }
+        }
+
+        System.out.println("\nLidos com sucesso: " + lidos);
+        System.out.println("Com problema: " + falhas.size());
+        for (String falha : falhas) {
+            System.out.println(" - " + falha);
+        }
+    }
+
+    static String lerFraseRecebemos(File arquivo) throws IOException {
+        try (FileInputStream in = new FileInputStream(arquivo);
+             XSSFWorkbook workbook = new XSSFWorkbook(in)) {
+
+            for (Row linha : workbook.getSheetAt(0)) {
                 for (Cell celula : linha) {
                     if (celula.getCellType() == CellType.STRING) {
                         String texto = celula.getStringCellValue();
                         if (texto.startsWith("Recebemos")) {
-                            System.out.println(texto);
+                            return texto;
                         }
                     }
                 }
             }
-
-        } catch (IOException e) {
-            System.out.println("Erro ao ler o arquivo: " + e.getMessage());
         }
+        return null; // não achou a frase
     }
 }
